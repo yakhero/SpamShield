@@ -16,12 +16,8 @@ class Prefs(ctx: Context) {
 
     /** Numbers with this many digits or fewer count as short codes (e.g. 4444, 7001). */
     var shortMaxDigits: Int
-        get() = sp.getInt("short_max", 6)
-        set(v) = sp.edit().putInt("short_max", v.coerceIn(3, 9)).apply()
-
-    var blockHidden: Boolean
-        get() = sp.getBoolean("block_hidden", true)
-        set(v) = sp.edit().putBoolean("block_hidden", v).apply()
+        get() = sp.getInt("short_max", 6).coerceIn(3, SHORT_MAX_CAP)
+        set(v) = sp.edit().putInt("short_max", v.coerceIn(3, SHORT_MAX_CAP)).apply()
 
     /** Block every caller who is not in contacts or the allow list. */
     var strictMode: Boolean
@@ -73,5 +69,7 @@ class Prefs(ctx: Context) {
     companion object {
         const val BLOCK = "blocklist"
         const val ALLOW = "allowlist"
+        /** Never above 6: 9-digit Islamabad landlines (051xxxxxxx -> 51xxxxxxx) must not look like short codes. */
+        const val SHORT_MAX_CAP = 6
     }
 }

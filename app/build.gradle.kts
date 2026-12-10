@@ -5,25 +5,27 @@ plugins {
 
 android {
     namespace = "pk.sami.spamshield"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "pk.sami.spamshield"
-        minSdk = 29          // Android 10+ (Redmi 15C ships with Android 15)
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        minSdk = 29          // Android 10+
+        targetSdk = 36       // Google Play requirement from 31 Aug 2026
+        versionCode = 2
+        versionName = "1.1"
     }
 
-    // Fixed key committed to the repo so every CI build can update the
-    // previous install instead of failing with "signature mismatch".
-    // This is the standard public Android debug key format, not a secret.
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    // CI writes app/signing.keystore from the SIGNING_KEYSTORE_B64 repo secret.
+    // No key is ever committed. Without the secret, Gradle's default debug key is used.
+    val ciKey = file("signing.keystore")
+    if (ciKey.exists()) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = ciKey
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: "android"
+            }
         }
     }
 
@@ -32,4 +34,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

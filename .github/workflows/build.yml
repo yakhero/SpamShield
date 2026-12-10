@@ -21,10 +21,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.11.1"
 
-      - name: Build
-        run: gradle assembleDebug --no-daemon
+      - name: Restore signing key from repo secret (if set)
+        env:
+          KEY_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > app/signing.keystore; echo "Using repo signing key"; else echo "No SIGNING_KEYSTORE_B64 secret: using a throwaway debug key"; fi
+
+      - name: Unit tests, lint and build
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: gradle testDebugUnitTest lintDebug assembleDebug --no-daemon
+
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f app/signing.keystore
 
       - name: Keep APK as a build artifact
         uses: actions/upload-artifact@v4

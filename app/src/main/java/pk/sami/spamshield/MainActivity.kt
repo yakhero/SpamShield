@@ -1,18 +1,17 @@
 package pk.sami.spamshield
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -42,10 +41,17 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(40))
         }
         scroll.addView(root)
+        scroll.setBackgroundColor(Color.WHITE)
         setContentView(scroll)
 
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
+        // Android 15+ draws apps edge-to-edge; keep content clear of the
+        // status bar, navigation bar and camera cutout.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            scroll.setOnApplyWindowInsetsListener { v, insets ->
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+                insets
+            }
         }
     }
 
@@ -59,15 +65,12 @@ class MainActivity : Activity() {
         render()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        render()
-    }
-
     // ---------------------------------------------------------------- UI
 
     private fun render() {
         root.removeAllViews()
+
+        text("SpamShield", size = 26f, bold = true, color = green)
 
         // 1. Status
         val active = isScreeningActive()
@@ -79,10 +82,7 @@ class MainActivity : Activity() {
             note("Tap below and choose SpamShield as your \"Caller ID & spam app\". Your normal phone app stays as it is.")
             button("Turn on spam blocking") { requestScreeningRole() }
         }
-        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            note("Contacts permission is off, so SpamShield cannot double-check that a caller is a saved contact. Strict mode is risky without it.")
-            button("Allow contacts access") { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS) }
-        }
+        note("Saved contacts are never checked or blocked: Android does not send their calls to SpamShield at all.")
 
         val log = prefs.log()
         val today = startOfToday()
@@ -99,12 +99,11 @@ class MainActivity : Activity() {
             it.addView(small(" ${prefs.shortMaxDigits} "))
             it.addView(miniButton("+") { prefs.shortMaxDigits = prefs.shortMaxDigits + 1; render() })
         }
-        switch("Hidden / private numbers", prefs.blockHidden) { prefs.blockHidden = it }
         switch("Strict mode — block everyone not in contacts or the allow list", prefs.strictMode) { on ->
             if (on) {
                 AlertDialog.Builder(this)
                     .setTitle("Strict mode")
-                    .setMessage("Every unsaved number will be rejected: delivery riders, banks, a new client, a hospital. Use the allow list for numbers you expect. Turn it on?")
+                    .setMessage("Every number not saved in your contacts will be rejected: delivery riders, banks, a new client, a hospital. Use the allow list for numbers you expect. Turn it on?")
                     .setPositiveButton("Turn on") { _, _ -> prefs.strictMode = true; render() }
                     .setNegativeButton("Cancel") { _, _ -> render() }
                     .setOnCancelListener { render() }
@@ -125,7 +124,7 @@ class MainActivity : Activity() {
 
         // 4. Allow list
         heading("Always allow")
-        note("These numbers are never blocked, even by short-code or strict mode. Saved contacts are always allowed.")
+        note("These numbers are never blocked, even by your block list, short-code or strict mode.")
         addField("Number or series*") { prefs.add(Prefs.ALLOW, it) }
         prefs.list(Prefs.ALLOW).forEach { entry ->
             listRow(entry, null, "Remove" to { prefs.remove(Prefs.ALLOW, entry) })
@@ -136,36 +135,43 @@ class MainActivity : Activity() {
         if (log.isEmpty()) note("Nothing blocked yet.")
         val fmt = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault())
         log.take(50).forEach { e ->
-            val shown = if (e.number.isBlank()) "Hidden number" else Numbers.display(e.number)
+            val shown = Numbers.display(e.number)
             val sub = "${fmt.format(Date(e.time))} · ${e.reason}${if (e.silenced) " · silenced" else ""}"
-            if (e.number.isBlank()) {
-                listRow(shown, sub)
-            } else {
-                listRow(
-                    shown, sub,
-                    "Allow" to {
-                        prefs.add(Prefs.ALLOW, Numbers.display(e.number))
-                        toast("$shown will not be blocked again")
-                    },
-                    "Report" to { reportToPta(Numbers.display(e.number)) }
-                )
-            }
+            listRow(
+                shown, sub,
+                "Allow" to {
+                    prefs.add(Prefs.ALLOW, shown)
+                    toast("$shown will not be blocked again")
+                }
+            )
         }
-        if (log.isNotEmpty()) button("Clear history") { prefs.clearLog(); render() }
+        if (log.isNotEmpty()) button("Clear history") {
+            AlertDialog.Builder(this)
+                .setMessage("Delete the blocked-call history? Your block and allow lists stay.")
+                .setPositiveButton("Delete") { _, _ -> prefs.clearLog(); render() }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
 
         // 6. Network-side tools (these also cover SMS)
         heading("Stop it at the source (also stops promo SMS)")
-        note("PTA's Do Not Call Register is free and covers telemarketing calls and SMS from operators. This opens your SMS app with REG to 3627 typed in; you press Send.")
-        button("Register on PTA Do Not Call list (REG → 3627)") { openSms("3627", "REG") }
-        note("Jazz's own call/SMS blocker. Charges may apply; read the menu before confirming anything.")
+        note("Do Not Call Register: free. Jazz asks for SUB (or ON) to 3627; PTA's general instruction for all networks is REG to 3627. This opens your SMS app with the text filled in; you press Send.")
+        row {
+            it.addView(inlineButton("Jazz: SUB → 3627") { openSms("3627", "SUB") })
+            it.addView(inlineButton("Other: REG → 3627") { openSms("3627", "REG") })
+        }
+        note("Got a spam SMS? PTA's 9000 code is for SMS only: send the sender's number, a space, then the message you received. About 10 paisa per SMS.")
+        button("Report a spam SMS to PTA (9000)") { openSms("9000", "") }
+        note("Jazz's *420# blocker is a paid subscription. Charges can repeat until you unsubscribe, so read the menu before confirming anything.")
         button("Open Jazz blocker menu (*420#)") {
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode("*420#"))))
         }
 
         heading("What this app can't do")
-        note("Text messages: Android only lets your default SMS app block messages, so for SMS use the PTA register above, plus the block/spam option in your Messages app (long-press a message → Block).")
-        note("Call recording: Android does not let normal apps record both sides of a call. That has to come from the phone app on your phone.")
-        note("Open source · everything stays on your phone · no internet permission.")
+        note("Hidden / private numbers: Android does not send these calls to spam apps. Your Phone app's own settings are the only place to filter them.")
+        note("Text messages: only your default SMS app can block messages. Use the register above, plus Block/Report spam in your Messages app.")
+        note("Call recording: Android does not let normal apps record both sides of a call.")
+        note("Open source · no permissions · no internet · lists and history are excluded from backups and stay on this phone.")
     }
 
     // ---------------------------------------------------------------- actions
@@ -186,15 +192,6 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             toast("Open Settings → Apps → Default apps → Caller ID & spam app and choose SpamShield.")
         }
-    }
-
-    private fun reportToPta(number: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Report to PTA (9000)")
-            .setMessage("Opens your SMS app with \"$number promotional call\" addressed to 9000, PTA's spam reporting code. A normal SMS charge applies (about 10 paisa). You press Send.")
-            .setPositiveButton("Open SMS") { _, _ -> openSms("9000", "$number promotional call") }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     private fun openSms(to: String, body: String) {
@@ -233,6 +230,13 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }.also { root.addView(it) }
 
+    private fun inlineButton(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        setOnClickListener { onClick() }
+    }
+
     private fun miniButton(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         minWidth = dp(48)
@@ -270,7 +274,8 @@ class MainActivity : Activity() {
             text = "Add"
             setOnClickListener {
                 val v = et.text.toString().trim()
-                if (Numbers.digits(v).isEmpty()) toast("Enter a number") else { onAdd(v); render() }
+                if (!Numbers.isValidEntry(v)) toast("Enter a number like 03001234567, or a series like 0300123* (at least 4 digits before *)")
+                else { onAdd(v); render() }
             }
         })
     }
@@ -296,6 +301,5 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_ROLE = 1
-        private const val REQ_CONTACTS = 2
     }
 }
