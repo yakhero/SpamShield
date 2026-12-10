@@ -53,8 +53,9 @@ class Prefs(ctx: Context) {
         return out
     }
 
-    @Synchronized
-    fun addLog(e: LogEntry) {
+    // One lock for the whole app: every Prefs instance shares it, so two calls
+    // arriving together cannot overwrite each other's history entry.
+    fun addLog(e: LogEntry) = synchronized(LOCK) {
         val list = ArrayList(log())
         list.add(0, e)
         val arr = JSONArray()
@@ -64,9 +65,10 @@ class Prefs(ctx: Context) {
         sp.edit().putString("log", arr.toString()).apply()
     }
 
-    fun clearLog() = sp.edit().putString("log", "[]").apply()
+    fun clearLog() = synchronized(LOCK) { sp.edit().putString("log", "[]").apply() }
 
     companion object {
+        private val LOCK = Any()
         const val BLOCK = "blocklist"
         const val ALLOW = "allowlist"
         /** Never above 6: 9-digit Islamabad landlines (051xxxxxxx -> 51xxxxxxx) must not look like short codes. */

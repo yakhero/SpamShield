@@ -27,6 +27,8 @@ class RulesTest {
     @Test fun seriesPrefixesMatchAcrossFormats() {
         assertTrue(Numbers.matches("0300123*", "3001234567"))
         assertTrue(Numbers.matches("+92300123*", "3001234567"))
+        assertTrue(Numbers.matches("92300123*", "3001234567"))
+        assertTrue(Numbers.matches("0092300123*", "3001234567"))
         assertFalse(Numbers.matches("0300124*", "3001234567"))
     }
 
@@ -45,6 +47,13 @@ class RulesTest {
         assertFalse(Rules.decide(settings(), "0516017949").block)          // 9 digits after normalising
         assertFalse(Rules.decide(settings(shortMax = 9), "0516017949").block) // cap holds even if stored higher
         assertFalse(Rules.decide(settings(), "111222333").block)           // UAN numbers
+    }
+
+    @Test fun emergencyNumbersNeverBlocked() {
+        for (n in listOf("15", "16", "115", "1122", "1915")) {
+            assertFalse(n, Rules.decide(settings(block = listOf(n), strict = true), n).block)
+        }
+        assertTrue(Rules.decide(settings(), "4444").block)
     }
 
     @Test fun allowListBeatsEverything() {

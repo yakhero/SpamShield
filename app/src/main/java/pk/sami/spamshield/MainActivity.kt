@@ -90,7 +90,7 @@ class MainActivity : Activity() {
 
         // 2. Rules
         heading("What to block")
-        switch("Short codes (${prefs.shortMaxDigits} digits or fewer) — e.g. Jazz promo lines like 4444, 7001", prefs.blockShortCodes) {
+        switch("Short codes (${prefs.shortMaxDigits} digits or fewer) — e.g. promo lines like 4444, 7001. Emergency numbers (15, 16, 115, 1122, 1915) are never blocked", prefs.blockShortCodes) {
             prefs.blockShortCodes = it
         }
         row {
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
             it.addView(inlineButton("Jazz: SUB → 3627") { openSms("3627", "SUB") })
             it.addView(inlineButton("Other: REG → 3627") { openSms("3627", "REG") })
         }
-        note("Got a spam SMS? PTA's 9000 code is for SMS only: send the sender's number, a space, then the message you received. About 10 paisa per SMS.")
+        note("Got a spam SMS? PTA's 9000 code is for SMS only: send the sender's number, a space, then the message you received. A small SMS charge applies.")
         button("Report a spam SMS to PTA (9000)") { openSms("9000", "") }
         note("Jazz's *420# blocker is a paid subscription. Charges can repeat until you unsubscribe, so read the menu before confirming anything.")
         button("Open Jazz blocker menu (*420#)") {
@@ -171,7 +171,16 @@ class MainActivity : Activity() {
         note("Hidden / private numbers: Android does not send these calls to spam apps. Your Phone app's own settings are the only place to filter them.")
         note("Text messages: only your default SMS app can block messages. Use the register above, plus Block/Report spam in your Messages app.")
         note("Call recording: Android does not let normal apps record both sides of a call.")
-        note("Open source · no permissions · no internet · lists and history are excluded from backups and stay on this phone.")
+        heading("About")
+        note("SpamShield ${BuildConfig.VERSION_NAME} · open source · no permissions · no internet · lists and history are excluded from backups and stay on this phone.")
+        row {
+            it.addView(inlineButton("Privacy policy") { openUrl("https://github.com/yakhero/SpamShield/blob/main/PRIVACY.md") })
+            it.addView(inlineButton("Source code") { openUrl("https://github.com/yakhero/SpamShield") })
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { toast(url) }
     }
 
     // ---------------------------------------------------------------- actions

@@ -11,8 +11,8 @@ android {
         applicationId = "pk.sami.spamshield"
         minSdk = 29          // Android 10+
         targetSdk = 36       // Google Play requirement from 31 Aug 2026
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // CI writes app/signing.keystore from the SIGNING_KEYSTORE_B64 repo secret.
@@ -34,6 +34,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    buildFeatures { buildConfig = true }
 }
 
 dependencies {

@@ -20,7 +20,8 @@ object Numbers {
     /** Same idea for a series prefix such as 0300123* or +92300123*. */
     fun normalizePrefix(raw: String): String {
         var d = digits(raw)
-        if (raw.trim().startsWith("+92") || d.startsWith("0092")) d = d.removePrefix("00").removePrefix("92")
+        if (d.startsWith("0092")) d = d.substring(4)
+        else if (d.startsWith("92")) d = d.substring(2)   // covers +92 and bare 92
         else if (d.startsWith("0")) d = d.substring(1)
         return d
     }

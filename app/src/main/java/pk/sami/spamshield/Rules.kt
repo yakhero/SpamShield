@@ -19,6 +19,15 @@ data class RuleSettings(
 
 object Rules {
 
+    /** Emergency and public-service numbers that short-code blocking must never touch. */
+    val EMERGENCY = setOf(
+        "15",    // Police
+        "16",    // Fire brigade
+        "115",   // Edhi ambulance
+        "1122",  // Rescue 1122
+        "1915",  // Motorway police
+    )
+
     fun decide(ctx: Context, raw: String?): Verdict {
         val p = Prefs(ctx)
         return decide(
@@ -33,6 +42,7 @@ object Rules {
 
         val n = Numbers.normalize(raw)
 
+        if (n in EMERGENCY) return Verdict(false)
         if (s.allowList.any { Numbers.matches(it, n) }) return Verdict(false)
 
         s.blockList.firstOrNull { Numbers.matches(it, n) }?.let {

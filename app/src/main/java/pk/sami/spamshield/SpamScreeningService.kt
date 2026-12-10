@@ -20,9 +20,10 @@ class SpamScreeningService : CallScreeningService() {
         val verdict = try { Rules.decide(this, raw) } catch (e: Exception) { Verdict(false) }
         val response = CallResponse.Builder()
 
+        val prefs = Prefs(this)
+        val silence = prefs.silenceOnly
         if (verdict.block) {
-            val prefs = Prefs(this)
-            if (prefs.silenceOnly) {
+            if (silence) {
                 response.setSilenceCall(true)
             } else {
                 response.setDisallowCall(true)
@@ -30,9 +31,15 @@ class SpamScreeningService : CallScreeningService() {
                     .setSkipNotification(true)
                     .setSkipCallLog(false)   // still visible in your call log
             }
-            prefs.addLog(LogEntry(raw ?: "", verdict.reason, System.currentTimeMillis(), prefs.silenceOnly))
         }
 
+        // Answer Android first; history is best-effort and must never delay the call.
         respondToCall(details, response.build())
+
+        if (verdict.block) {
+            try {
+                prefs.addLog(LogEntry(raw ?: "", verdict.reason, System.currentTimeMillis(), silence))
+            } catch (e: Exception) { /* ignore: a missing history line is harmless */ }
+        }
     }
 }
