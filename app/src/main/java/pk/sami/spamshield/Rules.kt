@@ -19,13 +19,19 @@ data class RuleSettings(
 
 object Rules {
 
-    /** Emergency and public-service numbers that short-code blocking must never touch. */
+    /**
+     * Emergency and public-service numbers that no rule may block.
+     * Not exhaustive: anything else important belongs in the allow list.
+     * This only affects incoming caller IDs; SpamShield never screens outgoing calls.
+     */
     val EMERGENCY = setOf(
+        "911",   // Pakistan Emergency Helpline (PEHEL), nationwide
         "15",    // Police
         "16",    // Fire brigade
         "115",   // Edhi ambulance
         "1122",  // Rescue 1122
-        "1915",  // Motorway police
+        "130",   // National Highways & Motorway Police
+        "1915",  // Islamabad Traffic Police
     )
 
     fun decide(ctx: Context, raw: String?): Verdict {

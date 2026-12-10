@@ -5,24 +5,27 @@ object Numbers {
     fun digits(s: String): String = s.filter { it.isDigit() }
 
     /**
-     * Pakistani numbers in one canonical form so that +923001234567,
-     * 00923001234567 and 03001234567 all become 3001234567.
+     * Pakistani numbers in one canonical form. Two independent steps:
+     * 1. drop the country code (0092 / +92 / 92),
+     * 2. drop the national trunk 0.
+     * So +923001234567, 00923001234567, 03001234567 and even the
+     * malformed "+92 03001234567" all become 3001234567.
      * Short codes (e.g. 4444) are left alone.
      */
     fun normalize(raw: String): String {
         var d = digits(raw)
-        if (d.startsWith("0092")) d = d.substring(4)
+        if (d.startsWith("0092") && d.length >= 13) d = d.substring(4)
         else if (d.startsWith("92") && d.length >= 11) d = d.substring(2)
-        else if (d.startsWith("0") && d.length >= 10) d = d.substring(1)
+        if (d.startsWith("0") && d.length >= 10) d = d.substring(1)
         return d
     }
 
-    /** Same idea for a series prefix such as 0300123* or +92300123*. */
+    /** Same two steps for a series prefix such as 0300123*, 92300123* or +92 0300123*. */
     fun normalizePrefix(raw: String): String {
         var d = digits(raw)
         if (d.startsWith("0092")) d = d.substring(4)
-        else if (d.startsWith("92")) d = d.substring(2)   // covers +92 and bare 92
-        else if (d.startsWith("0")) d = d.substring(1)
+        else if (d.startsWith("92")) d = d.substring(2)
+        if (d.startsWith("0")) d = d.substring(1)
         return d
     }
 

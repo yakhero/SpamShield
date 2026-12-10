@@ -11,21 +11,31 @@ android {
         applicationId = "pk.sami.spamshield"
         minSdk = 29          // Android 10+
         targetSdk = 36       // Google Play requirement from 31 Aug 2026
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
-    // CI writes app/signing.keystore from the SIGNING_KEYSTORE_B64 repo secret.
-    // No key is ever committed. Without the secret, Gradle's default debug key is used.
-    val ciKey = file("signing.keystore")
-    if (ciKey.exists()) {
-        signingConfigs {
-            getByName("debug") {
-                storeFile = ciKey
+    // Signing for GitHub (sideload) builds only. This is NOT the Google Play upload key,
+    // which must live in a separate secret when a Play release is set up.
+    // CI writes app/signing.keystore from the SIGNING_KEYSTORE_B64 repo secret; no key is committed.
+    // Without the secret, the release APK falls back to the throwaway debug key.
+    val distKey = file("signing.keystore")
+    signingConfigs {
+        if (distKey.exists()) {
+            create("dist") {
+                storeFile = distKey
                 storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: "android"
                 keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "androiddebugkey"
                 keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: "android"
             }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = if (distKey.exists()) signingConfigs.getByName("dist") else signingConfigs.getByName("debug")
         }
     }
 

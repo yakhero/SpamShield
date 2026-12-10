@@ -90,8 +90,16 @@ class MainActivity : Activity() {
 
         // 2. Rules
         heading("What to block")
-        switch("Short codes (${prefs.shortMaxDigits} digits or fewer) — e.g. promo lines like 4444, 7001. Emergency numbers (15, 16, 115, 1122, 1915) are never blocked", prefs.blockShortCodes) {
-            prefs.blockShortCodes = it
+        switch("Short codes (${prefs.shortMaxDigits} digits or fewer) — e.g. promo lines like 4444, 7001. Emergency numbers (911, 15, 16, 115, 1122, 130, 1915) are never blocked", prefs.blockShortCodes) { on ->
+            if (on) {
+                AlertDialog.Builder(this)
+                    .setTitle("Block short codes?")
+                    .setMessage("Every caller with ${prefs.shortMaxDigits} digits or fewer will be rejected, not only spam. Some banks, helplines and services also call from short numbers. Add any you need to the allow list. Turn it on?")
+                    .setPositiveButton("Turn on") { _, _ -> prefs.blockShortCodes = true; render() }
+                    .setNegativeButton("Cancel") { _, _ -> render() }
+                    .setOnCancelListener { render() }
+                    .show()
+            } else prefs.blockShortCodes = false
         }
         row {
             it.addView(small("Short-code length:"))
@@ -259,7 +267,7 @@ class MainActivity : Activity() {
             isChecked = checked
             setPadding(0, dp(8), 0, dp(8))
         }
-        s.setOnCheckedChangeListener { _, v -> onChange(v); if (!(v && label.startsWith("Strict"))) render() }
+        s.setOnCheckedChangeListener { _, v -> onChange(v); if (!(v && (label.startsWith("Strict") || label.startsWith("Short")))) render() }
         root.addView(s)
     }
 

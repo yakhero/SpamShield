@@ -7,7 +7,8 @@ A small, open-source spam call blocker for Android 10+, built for Pakistani numb
 slot (`CallScreeningService`), so your normal dialer, call screen and contacts stay the same.
 
 ## What it blocks
-- Short codes (default: 6 digits or fewer, e.g. `4444`, `7001`), which is how most operator promo calls arrive
+- Short codes (off by default; when turned on, 4 digits or fewer, adjustable up to 6), e.g. `4444`, `7001`.
+  Emergency numbers 911, 15, 16, 115, 1122, 130 and 1915 are never blocked (this list is not exhaustive: use the allow list)
 - Your own block list, including whole series with `*` (e.g. `0300123*`) for companies that rotate numbers
 - Optional strict mode: everyone not in contacts or the allow list
 
@@ -26,16 +27,18 @@ No permissions, no internet, no third-party libraries. Lists and history are exc
 and device transfer. See [PRIVACY.md](PRIVACY.md).
 
 ## Build
-Push to GitHub. The workflow runs the unit tests and lint, builds the APK and publishes it as the
-`latest` release, so you can download `SpamShield.apk` straight onto the phone.
+Push to GitHub. The workflow (actions pinned to commit SHAs, write access only in the publish job) runs
+the unit tests and lint, builds a non-debuggable release APK with a SHA-256 checksum, and publishes it as a
+versioned `vX.Y` release plus a rolling `latest` pre-release.
 
 Signing: no key is committed. Store a keystore as the `SIGNING_KEYSTORE_B64` repo secret
 (plus `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`). Without it, each CI run
 signs with a throwaway debug key and an update must be installed after uninstalling the old version.
 
-Not yet done for Google Play: release build type, Android App Bundle (`bundleRelease`), Play App Signing upload key.
+Not yet done for Google Play: Android App Bundle (`bundleRelease`) signed with a separate Play upload key,
+Play App Signing, store listing and Data Safety form, real-device QA.
 
-Local build: Android SDK + `gradle assembleDebug` (Gradle 8.11.1+, JDK 17).
+Local build: Android SDK + `./gradlew assembleRelease` (wrapper pins Gradle 8.11.1, JDK 17).
 
 ## Install on a Xiaomi / Redmi (HyperOS)
 1. Download `SpamShield.apk` from the Releases page on the phone and open it. Allow "install unknown apps" for your browser/file manager when asked.

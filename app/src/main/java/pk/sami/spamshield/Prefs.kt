@@ -11,12 +11,12 @@ class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("spamshield", Context.MODE_PRIVATE)
 
     var blockShortCodes: Boolean
-        get() = sp.getBoolean("block_short", true)
+        get() = sp.getBoolean("block_short", false)   // opt-in: a short caller ID is not proof of spam
         set(v) = sp.edit().putBoolean("block_short", v).apply()
 
     /** Numbers with this many digits or fewer count as short codes (e.g. 4444, 7001). */
     var shortMaxDigits: Int
-        get() = sp.getInt("short_max", 6).coerceIn(3, SHORT_MAX_CAP)
+        get() = sp.getInt("short_max", 4).coerceIn(3, SHORT_MAX_CAP)
         set(v) = sp.edit().putInt("short_max", v.coerceIn(3, SHORT_MAX_CAP)).apply()
 
     /** Block every caller who is not in contacts or the allow list. */
